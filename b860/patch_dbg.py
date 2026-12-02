@@ -4,11 +4,17 @@ drivers/usb/host/xhci-ring.c.
 
 Why: the first HC command after 'Starting the controller' (Enable Slot) never
 completes, so xhci_wait_for_event() times out and calls BUG(), which resets the
-SoC.  By the time the console comes back every register that would explain the
-failure is gone.  Printing the state from inside the failure path is the only
-way to see it.
+SoC.  Every register that would explain the failure is gone by the time the
+console comes back.
 
-The dump is diagnostic only and must be removed once USB works.
+First revision of this script hardcoded hcor = 0xc9000000 + 0x40 and therefore
+read capability registers by mistake: on this controller CAPLENGTH is 0x20, so
+the whole dump was shifted by 0x20 and told us nothing.  This revision derives
+hcor and the runtime block from the controller itself (cr_capbase CAPLENGTH,
+cr_rtsoff) and also dumps the command ring / event ring contents so a fetch
+problem is visible from the CPU side.
+
+Diagnostic only; remove once USB works.
 """
 
 import sys
@@ -16,41 +22,63 @@ import sys
 PATH = "drivers/usb/host/xhci-ring.c"
 
 MARK_BEGIN = "/* B860 DIAG DUMP BEGIN */"
-MARK_END = "/* B860 DIAG DUMP END */"
 
 DUMP_FN = r"""/* B860 DIAG DUMP BEGIN */
-/*
- * Diagnostic: snapshot the xHCI/DWC3/meson-PHY state at the moment a command
- * completion event fails to arrive.  Offsets follow the xHCI 1.0 register map
- * (operational 0x00.., runtime 0x1000..) for a controller mapped at
- * 0xc9000000, and the meson USB glue/PHY blocks at 0xd0078080/0xd0078000.
- */
+#define B860_HCCR	0xc9000000UL
+
 static void b860_xhci_dump(void)
 {
-	volatile u32 *h = (volatile u32 *)0xc9000000UL;
-	volatile u32 *d = (volatile u32 *)0xc900c100UL;
+	volatile u32 *cc = (volatile u32 *)B860_HCCR;
+	volatile u32 *op;
+	volatile u32 *rt;
 	volatile u32 *g = (volatile u32 *)0xd0078080UL;
 	volatile u32 *p0 = (volatile u32 *)0xd0078000UL;
 	volatile u32 *p1 = (volatile u32 *)0xd0078020UL;
+	u32 caplen, dboff, rtsoff;
+	u32 crcr_lo, erdp_lo, erdp_hi;
+	volatile u32 *cmd;
+	volatile u32 *evt;
 
-	printf("B860-XHCI USBCMD=%08x USBSTS=%08x PAGESZ=%08x DNCTRL=%08x\n",
-	       h[0x00 / 4], h[0x04 / 4], h[0x08 / 4], h[0x14 / 4]);
-	printf("B860-XHCI CRCR=%08x%08x DCBAAP=%08x%08x CONFIG=%08x\n",
-	       h[0x1c / 4], h[0x18 / 4], h[0x34 / 4], h[0x30 / 4],
-	       h[0x38 / 4]);
-	printf("B860-XHCI ERSTSZ=%08x ERSTBA=%08x%08x ERDP=%08x%08x\n",
-	       h[0x1020 / 4], h[0x102c / 4], h[0x1028 / 4],
-	       h[0x1034 / 4], h[0x1030 / 4]);
-	printf("B860-XHCI PORTSC1=%08x PORTSC2=%08x\n",
-	       h[0x400 / 4], h[0x410 / 4]);
-	printf("B860-DWC3 GCTL=%08x GHWPARAMS0=%08x GHWPARAMS1=%08x GHWPARAMS3=%08x\n",
-	       d[0x10 / 4], d[0x40 / 4], d[0x44 / 4], d[0x4c / 4]);
-	printf("B860-DWC3 GUSB2PHYCFG0=%08x GUSB2PHYCFG1=%08x GUSB3PIPECTL0=%08x\n",
-	       d[0x100 / 4], d[0x104 / 4], d[0x1c0 / 4]);
+	caplen = cc[0] & 0xff;
+	dboff = cc[0x14 / 4];
+	rtsoff = cc[0x18 / 4] & ~0x1fUL;
+	op = (volatile u32 *)(B860_HCCR + caplen);
+	rt = (volatile u32 *)(B860_HCCR + rtsoff);
+
+	printf("B860-XHCI CAPLEN=%02x DBOFF=%04x RTSOFF=%04x\n",
+	       caplen, dboff, rtsoff);
+	printf("B860-XHCI USBCMD=%08x USBSTS=%08x CONFIG=%08x\n",
+	       op[0x00 / 4], op[0x04 / 4], op[0x38 / 4]);
+
+	crcr_lo = op[0x18 / 4];
+	printf("B860-XHCI CRCR=%08x%08x DCBAAP=%08x%08x\n",
+	       op[0x1c / 4], crcr_lo, op[0x34 / 4], op[0x30 / 4]);
+	printf("B860-XHCI ERSTSZ=%08x ERSTBA=%08x%08x\n",
+	       rt[0x20 / 4], rt[0x2c / 4], rt[0x28 / 4]);
+	erdp_lo = rt[0x30 / 4];
+	erdp_hi = rt[0x34 / 4];
+	printf("B860-XHCI ERDP=%08x%08x PORTSC1=%08x PORTSC2=%08x\n",
+	       erdp_hi, erdp_lo, op[0x400 / 4], op[0x410 / 4]);
+
+	/* command ring: what the controller is supposed to fetch */
+	if ((crcr_lo & ~0x3fUL) != 0) {
+		cmd = (volatile u32 *)(uintptr_t)(crcr_lo & ~0x3fUL);
+		printf("B860-CMDTRB %08x %08x %08x %08x\n",
+		       cmd[0], cmd[1], cmd[2], cmd[3]);
+	}
+	/* event ring: what the controller was supposed to write */
+	if ((erdp_lo & ~0x3fUL) != 0) {
+		evt = (volatile u32 *)(uintptr_t)(erdp_lo & ~0x3fUL);
+		printf("B860-EVTTRB %08x %08x %08x %08x\n",
+		       evt[0], evt[1], evt[2], evt[3]);
+	}
+
+	printf("B860-DWC3 GCTL=%08x GHWPARAMS3=%08x GUSB2PHYCFG0=%08x GUSB2PHYCFG1=%08x\n",
+	       *(volatile u32 *)0xc900c110UL, *(volatile u32 *)0xc900c14cUL,
+	       *(volatile u32 *)0xc900c200UL, *(volatile u32 *)0xc900c204UL);
 	printf("B860-GLUE R0=%08x R1=%08x R2=%08x R4=%08x R5=%08x\n",
 	       g[0], g[1], g[2], g[4], g[5]);
-	printf("B860-PHY0 R0=%08x R1=%08x PHY1 R0=%08x R1=%08x\n",
-	       p0[0], p0[1], p1[0], p1[1]);
+	printf("B860-PHY0 R0=%08x PHY1 R0=%08x\n", p0[0], p1[0]);
 }
 /* B860 DIAG DUMP END */
 
@@ -62,6 +90,8 @@ CALL = """\tprintf("XHCI timeout on event type %d... cannot recover.\\n", expect
 
 ORIG = """\tprintf("XHCI timeout on event type %d... cannot recover.\\n", expected);
 \tBUG();"""
+
+ANCHOR = "union xhci_trb *xhci_wait_for_event(struct xhci_ctrl *ctrl, trb_type expected)"
 
 
 def main():
@@ -75,12 +105,11 @@ def main():
         print("FATAL: timeout/BUG block not found", file=sys.stderr)
         return 1
 
-    anchor = "union xhci_trb *xhci_wait_for_event(struct xhci_ctrl *ctrl, trb_type expected)"
-    if anchor not in src:
+    if ANCHOR not in src:
         print("FATAL: xhci_wait_for_event definition not found", file=sys.stderr)
         return 1
 
-    src = src.replace(anchor, DUMP_FN + anchor, 1)
+    src = src.replace(ANCHOR, DUMP_FN + ANCHOR, 1)
     src = src.replace(ORIG, CALL, 1)
 
     open(PATH, "w").write(src)
