@@ -18,7 +18,7 @@ jobs:
 
       - name: Fingerprint patches
         run: |
-          sha256sum b860/b860_gxlx_defconfig b860/meson-gxl-s905l3b-b860.dts b860/meson-gxl-s905l3b-b860-u-boot.dtsi b860/patch_makefile.py b860/verify_image.py
+          sha256sum b860/b860_gxlx_defconfig b860/meson-gxl-s905l3b-b860.dts b860/meson-gxl-s905l3b-b860-u-boot.dtsi b860/patch_makefile.py b860/patch_wdt.py b860/verify_image.py
           md5sum b860/b860_gxlx_defconfig b860/meson-gxl-s905l3b-b860.dts
 
       - name: Fetch U-Boot v2020.07
@@ -34,7 +34,9 @@ jobs:
           cp b860/meson-gxl-s905l3b-b860-u-boot.dtsi u-boot/arch/arm/dts/
           cd u-boot
           python3 ../b860/patch_makefile.py
+          python3 ../b860/patch_wdt.py
           grep -n s905l3b-b860 arch/arm/dts/Makefile
+          grep -n 'b860_wdt_disable' arch/arm/mach-meson/board-common.c
 
       - name: Configure
         run: |
@@ -49,6 +51,7 @@ jobs:
           grep -q '^CONFIG_SYS_TEXT_BASE=0x01000000' .config
           grep -q '^CONFIG_DEFAULT_DEVICE_TREE="meson-gxl-s905l3b-b860"' .config
           grep -q '^CONFIG_NR_DRAM_BANKS=2' .config
+          grep -q '^CONFIG_BOARD_EARLY_INIT_F=y' .config
           if grep -q '^CONFIG_CONSOLE_MUX=y' .config; then echo 'ERROR: CONSOLE_MUX must be off'; exit 1; fi
           if grep -q '^CONFIG_SYS_CONSOLE_IS_IN_ENV=y' .config; then echo 'ERROR: SYS_CONSOLE_IS_IN_ENV must be off'; exit 1; fi
           echo '--- console-related config ---'
