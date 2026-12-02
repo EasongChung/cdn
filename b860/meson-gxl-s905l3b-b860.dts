@@ -284,10 +284,24 @@
 	status = "okay";
 };
 
+/*
+ * meson-gxl.dtsi binds dwc3 to all three PHYs:
+ *	phys = <&usb3_phy>, <&usb2_phy0>, <&usb2_phy1>;
+ * The B860AV3.2-T (GXLX3) exposes plain USB2.0 host ports only, and asking
+ * dwc3 to power on the USB3 PHY leaves the controller unable to complete any
+ * command ("XHCI timeout on event type 33"), which makes xhci-ring.c BUG and
+ * reset the SoC.  Keep just the first USB2 PHY.
+ */
+&dwc3 {
+	phys = <&usb2_phy0>;
+};
+
 &usb2_phy0 {
 	/*
-	 * even though the schematics don't show it:
-	 * HDMI_5V is also used as supply for the USB VBUS.
+	 * libretech-cc ties USB VBUS to HDMI_5V (GPIOH_3).  On this board the
+	 * USB port is powered independently and HDMI_5V comes up disabled, so
+	 * the supply must not be a hard dependency of the PHY.
 	 */
-	phy-supply = <&hdmi_5v>;
+	/delete-property/ phy-supply;
 };
+

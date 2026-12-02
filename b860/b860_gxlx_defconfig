@@ -64,7 +64,11 @@ CONFIG_SYS_WHITE_ON_BLACK=y
 CONFIG_VIDEO_MESON=y
 CONFIG_VIDEO_DT_SIMPLEFB=y
 CONFIG_OF_LIBFDT_OVERLAY=y
-CONFIG_BOOTDELAY=5
+# Stop at the prompt instead of running distro_bootcmd.  boot_targets includes
+# usb0/romusb, and any USB probe failure currently resets the SoC, which turns
+# the board into an infinite reboot loop.  Debug-time only; restore once the
+# USB path and a real bootcmd are in place.
+CONFIG_BOOTDELAY=-1
 # CONSOLE_MUX defaults to y when DM_VIDEO/VIDEO is enabled (common/Kconfig).
 # We need serial-only console; disable both MUX and env-driven console.
 # CONFIG_CONSOLE_MUX is not set
