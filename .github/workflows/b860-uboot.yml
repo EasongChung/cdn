@@ -36,7 +36,7 @@ jobs:
           python3 ../b860/patch_makefile.py
           python3 ../b860/patch_wdt.py
           grep -n s905l3b-b860 arch/arm/dts/Makefile
-          grep -n 'b860_wdt_disable' arch/arm/mach-meson/board-common.c
+          grep -n 'B860 GXLX3 board hook' arch/arm/mach-meson/board-common.c
 
       - name: Configure
         run: |
