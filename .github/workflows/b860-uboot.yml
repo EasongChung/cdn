@@ -50,6 +50,9 @@ jobs:
           grep -q '^CONFIG_DEFAULT_DEVICE_TREE="meson-gxl-s905l3b-b860"' .config
           grep -q '^CONFIG_NR_DRAM_BANKS=2' .config
           if grep -q '^CONFIG_CONSOLE_MUX=y' .config; then echo 'ERROR: CONSOLE_MUX must be off'; exit 1; fi
+          if grep -q '^CONFIG_SYS_CONSOLE_IS_IN_ENV=y' .config; then echo 'ERROR: SYS_CONSOLE_IS_IN_ENV must be off'; exit 1; fi
+          echo '--- console-related config ---'
+          grep -E 'CONSOLE|DEBUG_UART|SERIAL|VIDEO' .config || true
           echo config-checks-passed
 
       - name: Build

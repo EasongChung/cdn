@@ -64,3 +64,7 @@ CONFIG_VIDEO_MESON=y
 CONFIG_VIDEO_DT_SIMPLEFB=y
 CONFIG_OF_LIBFDT_OVERLAY=y
 CONFIG_BOOTDELAY=5
+# CONSOLE_MUX defaults to y when DM_VIDEO/VIDEO is enabled (common/Kconfig).
+# We need serial-only console; disable both MUX and env-driven console.
+# CONFIG_CONSOLE_MUX is not set
+# CONFIG_SYS_CONSOLE_IS_IN_ENV is not set
