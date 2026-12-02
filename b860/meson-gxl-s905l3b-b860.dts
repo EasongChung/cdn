@@ -285,16 +285,19 @@
 };
 
 /*
- * meson-gxl.dtsi binds dwc3 to all three PHYs:
- *	phys = <&usb3_phy>, <&usb2_phy0>, <&usb2_phy1>;
- * The B860AV3.2-T (GXLX3) exposes plain USB2.0 host ports only, and asking
- * dwc3 to power on the USB3 PHY leaves the controller unable to complete any
- * command ("XHCI timeout on event type 33"), which makes xhci-ring.c BUG and
- * reset the SoC.  Keep just the first USB2 PHY.
+ * Keep the upstream binding untouched: phys = <&usb3_phy>, <&usb2_phy0>,
+ * <&usb2_phy1>.
+ *
+ * An earlier revision pruned this to <&usb2_phy0> on the theory that powering
+ * a non-existent USB3 PHY broke the controller.  That was wrong.  On GXL the
+ * "usb3_phy" node is not a SuperSpeed PHY at all - it is the USB glue block at
+ * 0xd0078080 whose power_on()/set_mode() route the OTG port to the dwc3 host
+ * controller (clears USB_R0.U2D_ACT, USB_R4.P21_SLEEP_M0, enables
+ * USB_R5.ID_DIG_EN).  Removing it from the list skips that routing entirely.
+ * Measured on target after that change: USB_R5 = 0.
+ *
+ * There is intentionally no override here so the dtsi values stay in force.
  */
-&dwc3 {
-	phys = <&usb2_phy0>;
-};
 
 &usb2_phy0 {
 	/*
