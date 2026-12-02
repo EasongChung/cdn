@@ -38,7 +38,7 @@ jobs:
           python3 ../b860/patch_dbg.py
           grep -n s905l3b-b860 arch/arm/dts/Makefile
           grep -n 'B860 GXLX3 board hook' arch/arm/mach-meson/board-common.c
-          grep -n 'generic_phy_power_on_bulk' drivers/usb/host/xhci-dwc3.c
+          grep -n 'b860_xhci_dump' drivers/usb/host/xhci-ring.c
 
       - name: Configure
         run: |
