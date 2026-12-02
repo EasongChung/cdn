@@ -1,0 +1,21 @@
+diff --git a/arch/arm/dts/Makefile b/arch/arm/dts/Makefile
+index 0000000..1111111 100644
+--- a/arch/arm/dts/Makefile
++++ b/arch/arm/dts/Makefile
+@@ -XXX,6 +XXX,1 @@
+ dtb-$(CONFIG_MESON_GXL) += meson-gxl-s805x-libretech-ac.dtb \
+ 	meson-gxl-s905d-libretech-pc.dtb \
+ 	meson-gxl-s905x-khadas-vim.dtb \
+ 	meson-gxl-s905x-libretech-cc.dtb \
+ 	meson-gxl-s905x-p212.dtb \
++	meson-gxl-s905l3b-b860.dtb \
+ 	meson-gxm-khadas-vim2.dtb \
+ 	meson-gxm-s912-libretech-pc.dtb
+
+NOTE: 上面的 @@ 行号是占位符（XXX），实际应用时 `git apply` 会自动按上下文定位。
+若 git apply 失败，手工在 arch/arm/dts/Makefile 的 dtb-$(CONFIG_MESON_GXL) 列表里加一行：
+	meson-gxl-s905l3b-b860.dtb \
+
+新文件（本补丁附带，直接复制到对应路径）：
+  arch/arm/dts/meson-gxl-s905l3b-b860.dts   <- meson-gxl-s905l3b-b860.dts
+  configs/b860_gxlx_defconfig               <- b860_gxlx_defconfig

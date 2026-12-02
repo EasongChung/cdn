@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * B860AV3.2-T U-Boot specific DTS additions.
+ * Auto-included by U-Boot build (scripts/Makefile.lib: <basename>-u-boot.dtsi).
+ * meson-gxl-u-boot.dtsi is also auto-included via CONFIG_SYS_SOC.
+ */
+
+#include "meson-gxl-u-boot.dtsi"
+
+/* Enable dwc2 (peripheral) if needed - not required for host USB mass storage.
+ * Host controller is dwc3@c9000000 from meson-gxl.dtsi. */
