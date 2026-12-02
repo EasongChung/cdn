@@ -11,56 +11,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 安装 AArch64 交叉工具链
+      - name: Install AArch64 toolchain
         run: |
-          set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu bison flex libssl-dev bc python3
 
-      - name: 源码指纹（本分支补丁）
+      - name: Fingerprint patches
         run: |
-          set -euo pipefail
-          sha256sum b860/b860_gxlx_defconfig b860/meson-gxl-s905l3b-b860.dts b860/meson-gxl-s905l3b-b860-u-boot.dtsi
+          sha256sum b860/b860_gxlx_defconfig b860/meson-gxl-s905l3b-b860.dts b860/meson-gxl-s905l3b-b860-u-boot.dtsi b860/patch_makefile.py b860/verify_image.py
           md5sum b860/b860_gxlx_defconfig b860/meson-gxl-s905l3b-b860.dts
 
-      - name: 拉取 U-Boot v2020.07
+      - name: Fetch U-Boot v2020.07
         run: |
-          set -euo pipefail
           git clone --depth 1 --branch v2020.07 https://github.com/u-boot/u-boot.git u-boot
           cd u-boot
-          echo "U-Boot commit: $(git rev-parse HEAD)"
+          git rev-parse HEAD
 
-      - name: 应用 B860 补丁与配置
+      - name: Apply B860 files
         run: |
-          set -euo pipefail
+          cp b860/b860_gxlx_defconfig u-boot/configs/
+          cp b860/meson-gxl-s905l3b-b860.dts u-boot/arch/arm/dts/
+          cp b860/meson-gxl-s905l3b-b860-u-boot.dtsi u-boot/arch/arm/dts/
           cd u-boot
-          # 1) 板级 DTS + u-boot.dtsi + defconfig
-          cp ../b860/b860_gxlx_defconfig configs/
-          cp ../b860/meson-gxl-s905l3b-b860.dts arch/arm/dts/
-          cp ../b860/meson-gxl-s905l3b-b860-u-boot.dtsi arch/arm/dts/
-          # 2) Makefile 加 dtb 条目（在 meson-gxl-s905x-libretech-cc.dtb 后插入）
-          python3 - <<'PY'
-from pathlib import Path
-p = Path('arch/arm/dts/Makefile')
-t = p.read_text()
-needle = '\tmeson-gxl-s905x-libretech-cc.dtb \\\n'
-assert needle in t, 'Makefile anchor not found'
-if 'meson-gxl-s905l3b-b860.dtb' not in t:
-    t = t.replace(needle, needle + '\tmeson-gxl-s905l3b-b860.dtb \\\n', 1)
-    p.write_text(t)
-print('Makefile patched')
-PY
-          grep -n 's905l3b-b860' arch/arm/dts/Makefile
+          python3 ../b860/patch_makefile.py
+          grep -n s905l3b-b860 arch/arm/dts/Makefile
 
-      - name: 配置
+      - name: Configure
         run: |
-          set -euo pipefail
           cd u-boot
           make b860_gxlx_defconfig
 
-      - name: 静态配置核验（串口必须开、板型必须对）
+      - name: Verify config
         run: |
-          set -euo pipefail
           cd u-boot
           grep -q '^CONFIG_DEBUG_UART=y' .config
           grep -q '^CONFIG_MESON_SERIAL=y' .config
@@ -68,47 +50,23 @@ PY
           grep -q '^CONFIG_DEFAULT_DEVICE_TREE="meson-gxl-s905l3b-b860"' .config
           grep -q '^CONFIG_NR_DRAM_BANKS=2' .config
           if grep -q '^CONFIG_CONSOLE_MUX=y' .config; then echo 'ERROR: CONSOLE_MUX must be off'; exit 1; fi
-          echo 'config checks passed'
+          echo config-checks-passed
 
-      - name: 编译
+      - name: Build
         run: |
-          set -euo pipefail
           cd u-boot
           make -j$(nproc) CROSS_COMPILE=aarch64-linux-gnu-
           ls -l u-boot.bin
 
-      - name: 产物静态验收
+      - name: Verify image
         run: |
-          set -euo pipefail
           cd u-boot
-          echo "=== size ==="
-          stat -c %s u-boot.bin
-          echo "=== sha256 ==="
           sha256sum u-boot.bin
-          echo "=== first 8 bytes ==="
           xxd -l 8 u-boot.bin
-          echo "=== version string ==="
           strings u-boot.bin | grep -m2 -E 'U-Boot 20|b860-gxlx' || true
-          echo "=== embedded dtb compatible ==="
-          python3 - <<'PY'
-from pathlib import Path
-d = Path('u-boot.bin').read_bytes()
-i = d.find(b'\xd0\x0d\xfe\xed')
-assert i >= 0, 'no embedded FDT'
-total = int.from_bytes(d[i+4:i+8], 'big')
-off_strings = int.from_bytes(d[i+12:i+16], 'big')
-ss = d[i+off_strings:i+total]
-for k in [b's905l3b', b'meson-gxlx', b'meson-gxl', b'amlogic,s905l']:
-    print(k.decode(), '->', k in ss)
-assert b's905l3b' in ss or b'meson-gxlx' in ss, 'board compatible missing'
-PY
-          echo "=== 扇区数检查 ==="
-          sz=$(stat -c %s u-boot.bin)
-          secs=$(( (sz + 511) / 512 ))
-          echo "size=$sz sectors=$secs"
-          if [ "$secs" -gt 1270 ]; then echo "WARNING: payload exceeds 1270 sectors"; fi
+          python3 ../b860/verify_image.py
 
-      - name: 上传产物
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: b860-uboot-bin
