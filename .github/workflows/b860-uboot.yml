@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -88,3 +90,27 @@ jobs:
             u-boot/.config
             u-boot/arch/arm/dts/meson-gxl-s905l3b-b860.dtb
           retention-days: 90
+
+      # Actions artifacts need an authenticated token to download, which makes
+      # iterating from the board awkward.  Publish the same bytes to a plain
+      # branch so they can be fetched with a raw.githubusercontent.com URL.
+      - name: Publish binary to b860-artifacts branch
+        if: success()
+        run: |
+          set -e
+          rm -rf /tmp/pub && mkdir -p /tmp/pub
+          cp u-boot/u-boot.bin /tmp/pub/u-boot-b860-gxlx.bin
+          cp u-boot/.config /tmp/pub/u-boot-b860-gxlx.config
+          cp u-boot/arch/arm/dts/meson-gxl-s905l3b-b860.dtb /tmp/pub/ || true
+          cd /tmp/pub
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          git init -q .
+          git config user.name "b860-ci"
+          git config user.email "b860-ci@users.noreply.github.com"
+          git checkout -q -b b860-artifacts
+          git add -A
+          git commit -q -m "b860: u-boot.bin from ${GITHUB_SHA}"
+          git push -q --force \
+            "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" \
+            b860-artifacts
