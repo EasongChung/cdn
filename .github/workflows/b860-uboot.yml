@@ -18,7 +18,7 @@ jobs:
 
       - name: Fingerprint patches
         run: |
-          sha256sum b860/b860_gxlx_defconfig b860/meson-gxl-s905l3b-b860.dts b860/meson-gxl-s905l3b-b860-u-boot.dtsi b860/patch_makefile.py b860/patch_wdt.py b860/patch_dbg.py b860/verify_image.py
+          sha256sum b860/b860_gxlx_defconfig b860/meson-gxl-s905l3b-b860.dts b860/meson-gxl-s905l3b-b860-u-boot.dtsi b860/patch_makefile.py b860/patch_wdt.py b860/patch_dbg.py b860/patch_meson.py b860/verify_image.py
           md5sum b860/b860_gxlx_defconfig b860/meson-gxl-s905l3b-b860.dts
 
       - name: Fetch U-Boot v2020.07
@@ -36,8 +36,12 @@ jobs:
           python3 ../b860/patch_makefile.py
           python3 ../b860/patch_wdt.py
           python3 ../b860/patch_dbg.py
+          python3 ../b860/patch_meson.py
           grep -n s905l3b-b860 arch/arm/dts/Makefile
           grep -n 'B860 GXLX3 board hook' arch/arm/mach-meson/board-common.c
+          echo '--- DRAM clamp / SoC id (patch_meson.py) ---'
+          grep -n 'B860_GXLX_USABLE_DRAM\|b860_is_gxlx3' arch/arm/mach-meson/board-gx.c
+          grep -n 'GXLX3\|S905L3B' arch/arm/mach-meson/board-info.c
           grep -n 'b860_xhci_dump' drivers/usb/host/xhci-ring.c
           grep -n 'b860_crcr_program' drivers/usb/host/xhci-mem.c
 
