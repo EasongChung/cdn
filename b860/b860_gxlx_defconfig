@@ -68,7 +68,7 @@ CONFIG_BOOTDELAY=5
 # distro_bootcmd walks boot_targets, which includes usb0/romusb; a USB probe
 # failure there resets the SoC and turns the board into a reboot loop.  Use a
 # harmless bootcmd during bring-up so autoboot returns to the prompt safely.
-CONFIG_BOOTCOMMAND="echo B860-IDLE - usb not started"
+CONFIG_BOOTCOMMAND="mw.l 0x2ff00000 0; mw.l 0xc9000020 0; usb start; fatload usb 0:1 0x30000000 boot.scr; source 0x30000000"
 # CONSOLE_MUX defaults to y when DM_VIDEO/VIDEO is enabled (common/Kconfig).
 # We need serial-only console; disable both MUX and env-driven console.
 # CONFIG_CONSOLE_MUX is not set
