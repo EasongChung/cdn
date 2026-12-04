@@ -1,0 +1,3 @@
+a64b1fd4a2c7e45c281412a8c1bcc49c8ff5d4291b5d2c69ee0c8f35c2e1dae8  meson-gxl-s905l3b-b860.dtb
+3008840b787128700ad1d17e39f82ae46c73987d46edecc96b619a506a20cc16  u-boot-b860-gxlx.bin
+bd3bb3f26f36736db2dccdff03a0a682acb1fa90220ced23c8d9d62eea4d3910  u-boot-b860-gxlx.config
